@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+<title>巩磊的人生模拟器</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: #fdf8f2;
+    background-image: 
+      radial-gradient(ellipse at 20% 30%, rgba(255,210,180,0.15) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 70%, rgba(220,190,160,0.12) 0%, transparent 50%),
+      radial-gradient(circle at 50% 90%, rgba(255,180,170,0.1) 0%, transparent 40%);
+    font-family: "PingFang SC", "Noto Serif SC", "Songti SC", "STSong", serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100dvh;
+    padding: 24px 16px;
+    color: #3e3232;
+    line-height: 1.9;
+    perspective: 1200px;
+  }
+
+  /* 书册容器 —— 翻页动画的舞台 */
+  .book {
+    max-width: 440px;
+    width: 100%;
+    background: rgba(255,252,247,0.92);
+    backdrop-filter: blur(16px);
+    border-radius: 32px;
+    padding: 36px 24px 32px;
+    box-shadow: 0 20px 40px rgba(130,90,50,0.08), 0 6px 12px rgba(0,0,0,0.03);
+    border: 1px solid #e8d9c3;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+  }
+
+  /* 书脊小装饰 */
+  .book::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 5px;
+    background: linear-gradient(180deg, #d4b48c, #ecdcc4, #d4b48c);
+    border-radius: 5px 0 0 5px;
+    opacity: 0.5;
+  }
+
+  /* 翻页动画状态 */
+  .page-flip-out {
+    animation: flipOut 0.5s ease-in forwards;
+  }
+  .page-flip-in {
+    animation: flipIn 0.5s ease-out forwards;
+  }
+
+  @keyframes flipOut {
+    0% { transform: rotateY(0deg); opacity: 1; }
+    100% { transform: rotateY(-90deg); opacity: 0; }
+  }
+  @keyframes flipIn {
+    0% { transform: rotateY(90deg); opacity: 0; }
+    100% { transform: rotateY(0deg); opacity: 1; }
+  }
+
+  /* 内容区 */
+  .content {
+    opacity: 1;
+    transform: rotateY(0deg);
+    transition: opacity 0.3s ease;
+  }
+
+  /* 章节标题 */
+  .stage-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 1.8rem;
+    color: #8b7355;
+  }
+  .stage-icon {
+    width: 30px; height: 30px;
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+  h2.stage-title {
+    font-size: 1.1rem;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    line-height: 1.4;
+  }
+  .line {
+    height: 1px;
+    background: #dcc8ae;
+    flex: 1;
+    max-width: 30px;
+  }
+
+  /* 正文 */
+  .text-block {
+    font-size: 1.05rem;
+    margin-bottom: 2rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #4a3b32;
+    letter-spacing: 0.2px;
+    padding: 0 4px;
+  }
+
+  /* 选项按钮 */
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: auto;
+  }
+  .choice-btn {
+    background: #fffbf6;
+    border: 1px solid #e2d1bb;
+    border-radius: 20px;
+    padding: 16px 18px;
+    font-size: 1rem;
+    color: #4a3b32;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    font-family: inherit;
+    line-height: 1.6;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.02);
+    background: linear-gradient(180deg, #ffffff 0%, #faf3e9 100%);
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .choice-btn:hover {
+    border-color: #b5946e;
+    box-shadow: 0 8px 18px rgba(160,120,70,0.12);
+    transform: translateY(-2px);
+  }
+  .choice-btn:active {
+    background: #f3e5d3;
+    border-color: #b08968;
+    transform: scale(0.98);
+  }
+  .choice-icon {
+    width: 22px; height: 22px;
+    flex-shrink: 0;
+    opacity: 0.75;
+  }
+
+  /* 继续按钮 */
+  .continue-btn {
+    background: linear-gradient(135deg, #d9b882, #c49a5d);
+    border: none;
+    border-radius: 32px;
+    padding: 16px 0;
+    font-size: 1rem;
+    color: #fffaf2;
+    cursor: pointer;
+    margin-top: 28px;
+    text-align: center;
+    font-family: inherit;
+    letter-spacing: 1.5px;
+    transition: all 0.3s ease;
+    box-shadow: 0 10px 20px rgba(170,130,80,0.2);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    position: relative;
+    overflow: hidden;
+  }
+  .continue-btn:active {
+    background: linear-gradient(135deg, #c4a16a, #ae7d3e);
+    transform: scale(0.97);
+  }
+
+  /* 打字机区域 */
+  .typing-text {
+    font-size: 1.1rem;
+    color: #3e3232;
+    min-height: 2em;
+    padding-left: 18px;
+    border-left: 3px solid #b08968;
+    margin: 16px 0;
+    letter-spacing: 0.3px;
+  }
+
+  /* 结尾落款 */
+  .small-footer {
+    text-align: right;
+    color: #b08968;
+    font-size: 1rem;
+    margin-top: 28px;
+    font-style: italic;
+    border-top: 1px dashed #dcc8ae;
+    padding-top: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .heart-icon {
+    width: 18px; height: 18px;
+    opacity: 0.7;
+  }
+
+  /* 康乃馨动画 */
+  .carnation-container {
+    display: flex;
+    justify-content: center;
+    margin-top: 30px;
+    opacity: 0;
+    transform: scale(0);
+    animation: bloom 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+  @keyframes bloom {
+    0% { opacity: 0; transform: scale(0) rotate(-10deg); }
+    60% { opacity: 1; transform: scale(1.15) rotate(2deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+
+  /* 简单的康乃馨SVG样式（用多个椭圆和圆组装） */
+  .carnation-svg {
+    width: 80px;
+    height: 80px;
+  }
+</style>
+</head>
+<body>
+<div class="book" id="app"></div>
+
+<script>
+  // 剧本数据
+  const script = {
+    start: {
+      type: "text", icon: "star", title: "",
+      text: "欢迎来到巩磊的人生模拟器\n\n这是一款由女儿为你制作的游戏。\n你有没有想过，当年的那个选择，如果做出了别的决定，人生会不会不一样。\n在这里你可以在几个关键节点上，重新做出选择。\n\n祝您游戏愉快。",
+      button: "开始游戏", next: "prologue"
+    },
+    prologue: {
+      type: "text", icon: "lake", title: "序幕 · 马踏湖畔（1977–1990）",
+      text: "1977年，你出生在马踏湖边。\n家门口就是“湾”，你捞鱼捞虾，但一直没学会游泳。\n\n你原叫巩萍。后来老师给你改名巩磊。\n这个名字，男孩用得很多，女孩几乎没有。\n你用了快五十年。\n\n家里穷，放学舍不得点灯。\n人还没灶台高就做饭，第一次没做熟。\n但姥姥算数又快又准。你遗传了她。\n初中时，下午最后一节课谁先做完题就能出去——\n你说，你每回都是第一个。\n\n你体育很差。中考前天天跑着上学，硬是跑到了及格。\n你一直都是这样的人。一件事要么不做，做就闷声做完。",
+      button: "继续", next: "node1"
+    },
+    node1: {
+      type: "choice", icon: "book", title: "1990年 · 中考",
+      text: "那年你考了全县前十几名。\n你想报师范，但名额太少，差几名没上。\n家里条件不好，读中专能早点工作。\n你不忍心看家里长辈生病难受。\n\n面前的志愿表上，有两个选项——",
+      choices: [
+        { text: "A. 去济南，读医学中专", next: "node1_real", icon: "medical" },
+        { text: "B. 去读高中，考大学", next: "node1_para", icon: "school" }
+      ]
+    },
+    node1_real: {
+      type: "text", icon: "heart", title: "真实的人生",
+      text: "你去了山东省卫生学校。短发，有点呆，但特别清秀。\n笔记本上字迹秀气，记满摘抄。\n你不追星不追剧，敬仰的人叫周恩来。\n四年后你成为放射科的医生。\n这条路，通向索镇卫生院，通向X光和B超室，\n通向一个叫巩磊的人，后来成为我的妈妈。\n\n妈，谢谢你选了这条路。\n我才有机会，成为你的女儿。",
+      button: "继续", next: "node2"
+    },
+    node1_para: {
+      type: "text", icon: "flower", title: "另一种可能",
+      text: "你去了高中。你还是那个安静的短发女孩。\n字迹秀气，笔记本记满摘抄。\n后来你考上了大学，可能学了和教育有关的专业——也可能是文学。\n你可能成了老师。短头发，话不多，讲题特别有耐心。\n你没有在年轻的时候匆忙成为谁的妻子、谁的妈妈。\n你先把时间给了自己。\n\n如果换作这条路，\n我可能是你教过的一个学生。\n很多年后我还记得你。\n你是我遇到过的最好的老师。",
+      button: "继续", next: "node2"
+    },
+    node2: {
+      type: "choice", icon: "compass", title: "1994年 · 毕业分配",
+      text: "毕业那年，分配政策在变。\n包分配要交钱。家里拿不出来。\n去县医院需要更多。小姨借了钱给你。\n你面临一个选择——",
+      choices: [
+        { text: "A. 接受小姨的帮助，去索镇卫生院", next: "node2_real", icon: "home" },
+        { text: "B. 不借这笔钱，自己去大城市闯", next: "node2_para", icon: "city" }
+      ]
+    },
+    node2_real: {
+      type: "text", icon: "heart", title: "真实的人生",
+      text: "你去了索镇卫生院。住集体宿舍，同事关系很好。\n你近视一两千度，眼镜很厚。但片子从不看走眼。\n后来经人介绍认识了我爸。02年结婚，04年有了我。\n\n妈，谢谢你选了这条路。\n谢谢你回到索镇，让我能在这里遇见你。",
+      button: "继续", next: "node3"
+    },
+    node2_para: {
+      type: "text", icon: "star", title: "另一种可能",
+      text: "你一个人去了更大的城市。\n一开始很难，夜里在出租屋摘下眼镜，窗外什么都是模糊的。\n但你心里清楚自己要什么。\n你可能更早经济独立，在更好的平台站稳脚跟。\n你可能飞到了世界各地去旅行。\n笔记本一直跟着你。字迹从秀气，变成了那种“大人字”。\n\n如果换作这条路，\n我可能是在志愿活动里遇到你的小姑娘。\n你对我很好，我当时想：她要是我妈妈就好了。",
+      button: "继续", next: "node3"
+    },
+    node3: {
+      type: "choice", icon: "ring", title: "2002年前后 · 婚育选择",
+      text: "你到了可以结婚的年纪。\n有人介绍，也有人期待。\n眼前是两条路——",
+      choices: [
+        { text: "A. 结婚，生儿育女", next: "node3_real", icon: "family" },
+        { text: "B. 暂时不结婚，把时间先留给自己", next: "node3_para", icon: "self" }
+      ]
+    },
+    node3_real: {
+      type: "text", icon: "heart", title: "真实的人生",
+      text: "你结婚了。生下我。\n从X光转到B超，后来两个科室两头跑。\n我嘴刁，每顿都要不重样。你变着花样做早餐，一做就是十二年。\n高中时你早上四五点起，什么也没说过。\n\n你说考试不是为了你考的。考好了没有奖励，考差了没有惩罚。\n想吃肯德基可以因为想吃去吃。但不能作为奖励。\n\n有些事我长大后慢慢看懂了。\n这个家，有些事情是你在担。有些话你咽下去了。\n我从没听你抱怨过。我只是看在眼里。\n\n妈，谢谢你选了我。\n但我有时候也会想——\n如果当初你没选这条路，巩磊会是什么样子？",
+      button: "继续", next: "node4"
+    },
+    node3_para: {
+      type: "text", icon: "butterfly", title: "另一种可能",
+      text: "你没有在那个年纪走进婚姻。\n你把时间给了工作，给了考证，给了自己。\n你去更大的城市闯，或者留在自己的小公寓里。\n周末去图书馆看小说，去志愿，去任何你想去的地方。\n你帮公交上没零钱的陌生人刷卡。\n你看病人没取报告就多等一会儿，因此救过人。\n你拿过市级比赛的奖。\n你从来都是这样一个人。\n\n我认识你的时候，你已经是我妈妈了。\n但在这条路上，巩磊先成为了她自己。\n如果真的有这条路——妈妈，我真为你高兴。",
+      button: "继续", next: "node4"
+    },
+    node4: {
+      type: "text", icon: "crown", title: "通关 · 你一直是你",
+      text: "三个节点，你都做了选择。\n\n有些路你走了，有些路你看了看，又放下了。\n\n但不管走哪条路，有些事你一直在做——\n\n你考执业医师，那摞“蓝色生死恋”，一次就过。\n你考驾照，科二科三很慢，但三四十岁还是考下来了。\n你读成人本科。\n你代表医院参加市里比赛，拿了奖。\n你帮陌生人刷公交卡。救过病人。做志愿。\n你教女儿：去做对的事。\n你喜欢摘抄。你女儿现在也喜欢做手账。",
+      button: "看看女儿想说什么", next: "final"
+    },
+    final: { type: "typing", next: "end" }
+  };
+
+  const finalText = `妈，我偷偷翻看了所有平行世界——
+有的世界你没结婚，有的世界你没生下我，
+有的世界你去了更远的地方。
+
+但在这个世界里，你成为了我的妈妈。
+
+你教我，考试不是为了奖励，正如人生也不都是为了自己。
+你教我的那些事——善良、平等、不撒谎、做对的事——
+让我成为了和你一样的人。
+
+我看见你，短发，厚眼镜，字迹秀气，
+在每一个平行世界里，都那么安静，那么好。
+
+而在这个世界里，我这个女儿，
+恰好能在母亲节这天，为你写下这个模拟器。
+
+谢谢你，巩磊。
+母亲节快乐。`;
+
+  // 图标SVG库
+  const iconMap = {
+    star: '<svg viewBox="0 0 24 24" fill="none" stroke="#b09164" stroke-width="1.8"><path d="M12 2L15 9H22L16 14L19 21L12 16.5L5 21L8 14L2 9H9L12 2Z"/></svg>',
+    lake: '<svg viewBox="0 0 24 24" fill="none" stroke="#7a9a9a" stroke-width="1.8"><path d="M2 12C2 12 5 8 12 8C19 8 22 12 22 12C22 12 19 16 12 16C5 16 2 12 2 12Z"/><circle cx="12" cy="12" r="1.5" fill="#7a9a9a"/></svg>',
+    book: '<svg viewBox="0 0 24 24" fill="none" stroke="#b09164" stroke-width="1.8"><path d="M4 4H9C10.6569 4 12 5.34315 12 7V20C12 18.3431 10.6569 17 9 17H4V4Z"/><path d="M20 4H15C13.3431 4 12 5.34315 12 7V20C12 18.3431 13.3431 17 15 17H20V4Z"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="#d6907a" stroke="none"><path d="M12 21.35L10.55 20.03C5.4 15.36 2 12.27 2 8.5C2 5.41 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.08C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.41 22 8.5C22 12.27 18.6 15.36 13.45 20.03L12 21.35Z"/></svg>',
+    flower: '<svg viewBox="0 0 24 24" fill="#d4908e" opacity="0.8"><circle cx="12" cy="12" r="4"/><circle cx="8" cy="8" r="3.5"/><circle cx="16" cy="8" r="3.5"/><circle cx="8" cy="16" r="3.5"/><circle cx="16" cy="16" r="3.5"/></svg>',
+    compass: '<svg viewBox="0 0 24 24" fill="none" stroke="#9b8c7a" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M15 9L13.5 13.5L9 15L10.5 10.5L15 9Z"/></svg>',
+    medical: '<svg viewBox="0 0 24 24" fill="none" stroke="#d4907a" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8V16M8 12H16"/></svg>',
+    school: '<svg viewBox="0 0 24 24" fill="none" stroke="#b09164" stroke-width="1.8"><path d="M2 3L12 8L22 3L12 12L2 3Z"/><path d="M6 8V16L12 19L18 16V8"/></svg>',
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="#8b9a6b" stroke-width="1.8"><path d="M3 10L12 3L21 10V20H15V14H9V20H3V10Z"/></svg>',
+    city: '<svg viewBox="0 0 24 24" fill="none" stroke="#7a8a9a" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9H21M9 3V9M15 3V9M9 15V21M15 15V21"/></svg>',
+    ring: '<svg viewBox="0 0 24 24" fill="none" stroke="#c7a870" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 6V12L15 15"/></svg>',
+    family: '<svg viewBox="0 0 24 24" fill="none" stroke="#c49a6c" stroke-width="1.6"><circle cx="8" cy="10" r="3"/><circle cx="16" cy="10" r="3"/><path d="M2 20C2 16 6 14 8 14C10 14 14 16 14 20"/><path d="M14 20C14 16 18 14 20 14C22 14 26 16 26 20"/></svg>',
+    self: '<svg viewBox="0 0 24 24" fill="none" stroke="#b09164" stroke-width="1.8"><circle cx="12" cy="10" r="6"/><path d="M4 22C4 17 7 14 12 14C17 14 20 17 20 22"/></svg>',
+    butterfly: '<svg viewBox="0 0 24 24" fill="#d4908e" opacity="0.7"><path d="M12 3C12 3 9 8 6 9C3 10 2 14 4 16C6 18 8 14 12 9C16 14 18 18 20 16C22 14 21 10 18 9C15 8 12 3 12 3Z"/></svg>',
+    crown: '<svg viewBox="0 0 24 24" fill="none" stroke="#c7a870" stroke-width="1.8"><path d="M2 7L5 16H19L22 7L17 11L12 4L7 11L2 7Z"/></svg>'
+  };
+
+  function getIconSVG(name) {
+    return iconMap[name] || '';
+  }
+
+  // 康乃馨SVG（手工绘制，简洁）
+  function getCarnationSVG() {
+    return `
+    <svg class="carnation-svg" viewBox="0 0 100 100">
+      <!-- 花茎 -->
+      <line x1="50" y1="70" x2="50" y2="95" stroke="#7a9a5b" stroke-width="4" stroke-linecap="round"/>
+      <!-- 叶子 -->
+      <path d="M50 82 Q38 78 35 85" fill="none" stroke="#7a9a5b" stroke-width="3" stroke-linecap="round"/>
+      <path d="M50 80 Q62 76 65 83" fill="none" stroke="#7a9a5b" stroke-width="3" stroke-linecap="round"/>
+      <!-- 花瓣（多层椭圆，形成康乃馨的褶边感） -->
+      <g fill="#f2a0a0" opacity="0.9">
+        <ellipse cx="50" cy="50" rx="12" ry="20" transform="rotate(0 50 50)"/>
+        <ellipse cx="50" cy="50" rx="12" ry="20" transform="rotate(30 50 50)"/>
+        <ellipse cx="50" cy="50" rx="12" ry="20" transform="rotate(60 50 50)"/>
+        <ellipse cx="50" cy="50" rx="12" ry="20" transform="rotate(90 50 50)"/>
+        <ellipse cx="50" cy="50" rx="12" ry="20" transform="rotate(120 50 50)"/>
+        <ellipse cx="50" cy="50" rx="12" ry="20" transform="rotate(150 50 50)"/>
+        <ellipse cx="50" cy="50" rx="8" ry="18" transform="rotate(15 50 50)" fill="#f5b0b0"/>
+        <ellipse cx="50" cy="50" rx="8" ry="18" transform="rotate(45 50 50)" fill="#f5b0b0"/>
+        <ellipse cx="50" cy="50" rx="8" ry="18" transform="rotate(75 50 50)" fill="#f5b0b0"/>
+        <ellipse cx="50" cy="50" rx="8" ry="18" transform="rotate(105 50 50)" fill="#f5b0b0"/>
+        <ellipse cx="50" cy="50" rx="8" ry="18" transform="rotate(135 50 50)" fill="#f5b0b0"/>
+        <ellipse cx="50" cy="50" rx="8" ry="18" transform="rotate(165 50 50)" fill="#f5b0b0"/>
+      </g>
+      <!-- 花心 -->
+      <circle cx="50" cy="50" r="6" fill="#d4908e"/>
+    </svg>`;
+  }
+
+  const app = document.getElementById('app');
+  let currentStage = 'start';
+  let isAnimating = false;
+
+  function renderStage(stageId) {
+    if (isAnimating) return;
+    const stage = script[stageId];
+    if (!stage) return;
+
+    // 翻页动画：先翻出，再翻入
+    const book = document.querySelector('.book');
+    if (book && currentStage !== stageId) {
+      isAnimating = true;
+      book.classList.add('page-flip-out');
+      const onAnimationEnd = () => {
+        book.removeEventListener('animationend', onAnimationEnd);
+        book.classList.remove('page-flip-out');
+        buildContent(stageId);
+        book.classList.add('page-flip-in');
+        const onFlipInEnd = () => {
+          book.removeEventListener('animationend', onFlipInEnd);
+          book.classList.remove('page-flip-in');
+          isAnimating = false;
+        };
+        book.addEventListener('animationend', onFlipInEnd);
+      };
+      book.addEventListener('animationend', onAnimationEnd);
+    } else {
+      buildContent(stageId);
+    }
+  }
+
+  function buildContent(stageId) {
+    const stage = script[stageId];
+    let html = '<div class="content">';
+
+    // 标题
+    if (stage.title) {
+      html += '<div class="stage-header">';
+      html += '<span class="line"></span>';
+      if (stage.icon) html += `<span class="stage-icon">${getIconSVG(stage.icon)}</span>`;
+      html += `<h2 class="stage-title">${stage.title}</h2>`;
+      html += '<span class="line"></span>';
+      html += '</div>';
+    }
+
+    // 正文
+    if (stage.text) {
+      html += `<div class="text-block">${stage.text.replace(/\n/g, '<br>')}</div>`;
+    }
+
+    // 选项
+    if (stage.type === 'choice' && stage.choices) {
+      html += '<div class="choices">';
+      stage.choices.forEach(ch => {
+        html += `<button class="choice-btn" data-next="${ch.next}">`;
+        if (ch.icon) html += `<span class="choice-icon">${getIconSVG(ch.icon)}</span>`;
+        html += `<span>${ch.text.replace(/\n/g, '<br>')}</span>`;
+        html += '</button>';
+      });
+      html += '</div>';
+    } else if (stage.type === 'text' && stage.button) {
+      html += `<button class="continue-btn" data-next="${stage.next}">${stage.button}</button>`;
+    } else if (stage.type === 'typing') {
+      html += `<div class="typing-text" id="typing-area"></div>`;
+      html += `<div class="small-footer" id="typing-footer" style="display:none;">`;
+      html += `<span>女儿 敬上</span><span class="heart-icon">${getIconSVG('heart')}</span><span>2026年母亲节</span>`;
+      html += `</div>`;
+      html += `<div id="carnation-placeholder"></div>`;
+    }
+
+    html += '</div>';
+    app.innerHTML = html;
+
+    // 绑定事件
+    document.querySelectorAll('.choice-btn, .continue-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const next = e.currentTarget.dataset.next;
+        if (next) {
+          currentStage = next;
+          renderStage(next);
+        }
+      });
+    });
+
+    // 打字机效果
+    if (stage.type === 'typing') {
+      const area = document.getElementById('typing-area');
+      if (area) {
+        typeWriter(area, finalText, () => {
+          const footer = document.getElementById('typing-footer');
+          if (footer) footer.style.display = 'flex';
+          // 显示康乃馨
+          const placeholder = document.getElementById('carnation-placeholder');
+          if (placeholder) {
+            const carnationDiv = document.createElement('div');
+            carnationDiv.className = 'carnation-container';
+            carnationDiv.innerHTML = getCarnationSVG();
+            placeholder.appendChild(carnationDiv);
+          }
+        });
+      }
+    }
+
+    currentStage = stageId;
+  }
+
+  function typeWriter(el, text, callback) {
+    el.textContent = '';
+    let i = 0;
+    const speed = 65;
+    function type() {
+      if (i < text.length) {
+        el.textContent += text.charAt(i);
+        i++;
+        setTimeout(type, speed);
+      } else {
+        if (callback) callback();
+      }
+    }
+    type();
+  }
+
+  // 启动
+  renderStage('start');
+</script>
+</body>
+</html>
